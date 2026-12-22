@@ -27,7 +27,7 @@ Không có change đang mở. `kinship-terms` (xưng hô ba miền) đã archive
 | 3a | Đăng nhập, dòng họ, RLS, lưu trên máy chủ (E3, F10) | done | `cloud-auth-storage` | 25/25 task; ADR 0007, 0008; Google + Gmail SMTP đã thử |
 | 3b | Lời mời (email + link xem), quản lý thành viên (E3) | done | `clan-invites` | "Tôi là ai" dời sang `kinship-terms` |
 | 3c | Bộ component shadcn/ui, làm lại form | done | `ui-components` | archive 2026-10-28; 15/15 task; ADR 0010; bản mẫu đã duyệt (D1 toàn màn) |
-| 4 | AI chép phả: nguồn, đề xuất, duyệt (E4, F5–F7) | done | `ai-image-proposals` | ghi âm làm `ai-audio-proposals` sau; điểm khác biệt |
+| 4 | AI chép phả: nguồn, đề xuất, duyệt (E4, F5–F7) | done | `ai-image-proposals`, `ai-audio-proposals` | ghi âm xong 2026-12-22 (giả lập; chưa thử AI thật) |
 | 5a | Lịch tháng âm–dương, giỗ, sinh nhật, sắp tới (E5, F8) | done | `lunar-calendar-view` | archive 2026-11-02; 8/8 task; spec `family-calendar` |
 | 5b | Push nhắc giỗ 7 ngày, 1 ngày, đúng ngày (F11) | done | `anniversary-push` | archive 2026-11-03; 10/10 task; ADR 0013; Web Push đã thử thật trên Chrome máy tính; FCM chờ Capacitor; chưa thử iPhone/Android và lịch trên Supabase thật |
 | 6 | Xưng hô ba miền (E6, F9) | done | `kinship-terms` | archive 2026-12-22; spec `kinship-terms`; một phần từ gọi thông gia chưa có nguồn xác nhận (design D2) |
@@ -66,6 +66,7 @@ User stories chi tiết: `docs/user-stories.md`.
 - Nghị định 13/2023 khi đặt server ở Singapore — cần tư vấn pháp lý trước khi ra mắt.
 
 ## Gần đây (tối đa ~10 dòng, mới nhất trên cùng)
+- 2026-12-22: `ai-audio-proposals` xong và archive: ghi âm/tải tệp kèm đồng ý, đề xuất có đoạn nghe lại; **chưa thử với AI thật** (`AI_AUDIO_MODEL`).
 - 2026-12-22: `export-poster-gedcom` xong và archive: poster PDF/SVG, xuất và nhập GEDCOM.
 - 2026-12-22: `audit-log` xong và archive: xem lịch sử (lọc), khôi phục giá trị cũ và người đã gỡ. Làm liền không chờ duyệt theo chủ dự án.
 - 2026-12-22: Archive `kinship-terms` (tạo spec `kinship-terms`).

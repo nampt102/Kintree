@@ -5,7 +5,7 @@ import { diffDocs } from '../lib/cloudStore.ts'
 import { formatPartialDate } from '../lib/format.ts'
 import { messageFor, type AppError } from '../lib/messages.ts'
 import { planAccept, planMerge, rejectFields, relationsFor, type Attach, type Edits, type Plan, type Proposal } from '../lib/proposals.ts'
-import { IMAGE_KIND_LABEL, type Source, type SourceStore } from '../lib/sourceStore.ts'
+import { kindLabel, type Source, type SourceStore } from '../lib/sourceStore.ts'
 import { Badge, Button, ChoiceField, Dialog, IconButton, SelectField, TextAreaField, TextField, useToast, useWindowClass } from '../ui/index.ts'
 import type { EditFn } from './ActionDialogs.tsx'
 import { DateInput } from './DateInput.tsx'
@@ -165,12 +165,12 @@ export function ProposalReview({
     <div className="flex items-center gap-3 px-4 py-3">
       <IconButton ref={closeRef} icon={ArrowLeft} label="Đóng hàng chờ duyệt" variant="secondary" onClick={compact && detail ? () => setOpenId(null) : onClose} />
       <div className="min-w-0 flex-1">
-        <h2 className="truncate font-semibold leading-tight">{compact && detail ? `Đề xuất ${list.indexOf(detail) + 1}/${list.length}` : (source?.title ?? (source ? IMAGE_KIND_LABEL[source.imageKind] : 'Duyệt đề xuất'))}</h2>
-        {!compact && <p className="text-sm text-ink-muted">{source ? `${IMAGE_KIND_LABEL[source.imageKind]} · ${list.length} đề xuất chờ` : ''}</p>}
+        <h2 className="truncate font-semibold leading-tight">{compact && detail ? `Đề xuất ${list.indexOf(detail) + 1}/${list.length}` : (source?.title ?? (source ? kindLabel(source.imageKind) : 'Duyệt đề xuất'))}</h2>
+        {!compact && <p className="text-sm text-ink-muted">{source ? `${kindLabel(source.imageKind)} · ${list.length} đề xuất chờ` : ''}</p>}
       </div>
       {withPending.length > 1 && !compact && (
         <div className="w-56">
-          <SelectField label="Tư liệu" value={sourceId ?? ''} onChange={(v) => setSourceId(v)} options={withPending.map((s) => ({ value: s.id, label: s.title || IMAGE_KIND_LABEL[s.imageKind] }))} />
+          <SelectField label="Tư liệu" value={sourceId ?? ''} onChange={(v) => setSourceId(v)} options={withPending.map((s) => ({ value: s.id, label: s.title || kindLabel(s.imageKind) }))} />
         </div>
       )}
     </div>

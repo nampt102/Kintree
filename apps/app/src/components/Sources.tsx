@@ -1,9 +1,9 @@
-import { CircleAlert, FileSearch, ImagePlus, Inbox, Image as ImageIcon, LoaderCircle, RotateCw, ShieldCheck, TriangleAlert, X, Check } from 'lucide-react'
+import { CircleAlert, FileSearch, ImagePlus, Inbox, Image as ImageIcon, LoaderCircle, Mic, RotateCw, ShieldCheck, TriangleAlert, X, Check } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatPartialDate } from '../lib/format.ts'
 import { messageFor } from '../lib/messages.ts'
 import type { Anchor, Proposal } from '../lib/proposals.ts'
-import { effectiveStatus, IMAGE_KIND_LABEL, isAcceptedImage, shrinkImage, type FieldSource, type ImageKind, type Source, type SourceStore } from '../lib/sourceStore.ts'
+import { effectiveStatus, IMAGE_KIND_LABEL, isAcceptedImage, kindLabel, shrinkImage, type FieldSource, type ImageKind, type Source, type SourceStore } from '../lib/sourceStore.ts'
 import { Badge, Button, ChoiceField, Dialog, ErrorText, IconButton, Segmented, TextField, useToast } from '../ui/index.ts'
 
 // Ngăn Tư liệu, hộp đưa ảnh vào và hộp nguồn (change ai-image-proposals, bản mẫu `mockup.html` mục A, B, F).
@@ -58,11 +58,12 @@ export function useSources(store: SourceStore, treeId: string, enabled: boolean)
 
 /** Ảnh nguồn có tô vùng chữ AI đọc được; phần ngoài vùng tối đi khi `dim`. */
 export function AnchoredImage({ url, anchor, dim = true, className = '', alt, maxHeight }: { url: string | null; anchor: Anchor | null; dim?: boolean; className?: string; alt: string; maxHeight?: string }) {
-  if (!url) return <div className={`grid place-items-center rounded-xl bg-surface-muted text-sm text-ink-muted ${className}`}>Đang tải ảnh…</div>
+  if (!url) return <div className={`grid place-items-center rounded-xl bg-surface-muted text-sm text-ink-muted ${className}`}>Đang tải…</div>
+  if (/\.(webm|m4a|mp3|wav|ogg)(\?|$)/.test(url)) return <AudioClip url={url} anchor={anchor && 't0' in anchor ? anchor : null} className={className} />
   return (
     <div className={`relative inline-block max-w-full overflow-hidden rounded-xl ${className}`}>
       <img src={url} alt={alt} className="block max-w-full" style={{ maxHeight: maxHeight ?? '100%' }} />
-      {anchor && (
+      {anchor && 'x' in anchor && (
         <div
           aria-hidden
           data-testid="anchor-box"
@@ -74,8 +75,39 @@ export function AnchoredImage({ url, anchor, dim = true, className = '', alt, ma
   )
 }
 
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+/** Trình phát ghi âm nguồn; có đoạn chứng cứ thì bấm để nghe đúng đoạn ấy. */
+function AudioClip({ url, anchor, className }: { url: string; anchor: { t0: number; t1: number } | null; className: string }) {
+  const ref = useRef<HTMLAudioElement>(null)
+  return (
+    <div className={`flex w-full max-w-md flex-col items-center gap-3 rounded-xl bg-surface p-4 text-ink ${className}`}>
+      <audio
+        ref={ref}
+        controls
+        preload="metadata"
+        src={url}
+        className="w-full"
+        onTimeUpdate={(e) => anchor && e.currentTarget.dataset.clip && e.currentTarget.currentTime >= anchor.t1 && (e.currentTarget.pause(), delete e.currentTarget.dataset.clip)}
+      />
+      {anchor && (
+        <Button
+          onClick={() => {
+            const a = ref.current!
+            a.currentTime = anchor.t0
+            a.dataset.clip = '1'
+            void a.play()
+          }}
+        >
+          Nghe đoạn {clock(anchor.t0)} – {clock(anchor.t1)}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** Địa chỉ ảnh có hạn dùng của một tư liệu (null khi đang tải hoặc lỗi). */
-export function useImageUrl(store: SourceStore, source: Pick<Source, 'clanId' | 'treeId' | 'id'> | null): string | null {
+export function useImageUrl(store: SourceStore, source: (Pick<Source, 'clanId' | 'treeId' | 'id'> & { path?: string | null }) | null): string | null {
   const [url, setUrl] = useState<string | null>(null)
   const key = source ? `${source.clanId}/${source.treeId}/${source.id}` : null
   useEffect(() => {
@@ -91,7 +123,13 @@ export function useImageUrl(store: SourceStore, source: Pick<Source, 'clanId' | 
 }
 
 function Thumb({ store, source }: { store: SourceStore; source: Source }) {
-  const url = useImageUrl(store, source)
+  const url = useImageUrl(store, source.imageKind ? source : null)
+  if (!source.imageKind)
+    return (
+      <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-xl bg-surface-muted text-ink-muted">
+        <Mic size={22} />
+      </span>
+    )
   return <span aria-hidden className="size-14 shrink-0 overflow-hidden rounded-xl bg-surface-muted">{url && <img src={url} alt="" className="size-full object-cover" />}</span>
 }
 
@@ -105,7 +143,7 @@ const ago = (iso: string) => {
 
 function SourceCard({ store, source, onRetry, onOpen }: { store: SourceStore; source: Source; onRetry: () => void; onOpen: () => void }) {
   const status = effectiveStatus(source)
-  const label = source.title || IMAGE_KIND_LABEL[source.imageKind]
+  const label = source.title || kindLabel(source.imageKind)
   return (
     <li className="rounded-xl bg-surface p-3 shadow-1 ring-1 ring-line/60" data-testid="source-card" data-status={status}>
       <div className="flex items-center gap-3">
@@ -114,7 +152,7 @@ function SourceCard({ store, source, onRetry, onOpen }: { store: SourceStore; so
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold">{label}</span>
             <span className="block text-sm text-ink-muted">
-              {IMAGE_KIND_LABEL[source.imageKind]} · {ago(source.createdAt)}
+              {kindLabel(source.imageKind)} · {ago(source.createdAt)}
             </span>
           </span>
         </button>
@@ -157,6 +195,7 @@ export function SourcesPanel({
   tab,
   setTab,
   onUpload,
+  onRecord,
   onReload,
   onReview,
   onClose,
@@ -168,6 +207,7 @@ export function SourcesPanel({
   tab: 'proposals' | 'sources'
   setTab: (t: 'proposals' | 'sources') => void
   onUpload: () => void
+  onRecord: () => void
   onReload: () => void
   onReview: (sourceId: string | null) => void
   onClose: () => void
@@ -209,6 +249,9 @@ export function SourcesPanel({
             <Button variant="primary" icon={ImagePlus} full onClick={onUpload}>
               Đưa ảnh vào
             </Button>
+            <Button icon={Mic} full onClick={onRecord}>
+              Thêm ghi âm
+            </Button>
             {sources.length === 0 ? (
               <p className="text-ink-muted">Chưa có tư liệu nào. Chụp bia mộ hoặc trang phả cũ để AI đề xuất người và quan hệ.</p>
             ) : (
@@ -239,7 +282,7 @@ export function SourcesPanel({
                   <li key={s.id}>
                     <button type="button" onClick={() => onReview(s.id)} className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl bg-surface p-3 text-left shadow-1 ring-1 ring-line/60">
                       <Thumb store={store} source={s} />
-                      <span className="min-w-0 flex-1 font-semibold">{s.title || IMAGE_KIND_LABEL[s.imageKind]}</span>
+                      <span className="min-w-0 flex-1 font-semibold">{s.title || kindLabel(s.imageKind)}</span>
                       <Badge tone="accent">{bySource(s.id)} chờ</Badge>
                     </button>
                   </li>
@@ -377,7 +420,7 @@ export function SourceBoxDialog({ store, personName, field, sources, sourceList,
 }
 
 function SourceBoxItem({ store, item, source }: { store: SourceStore; item: FieldSource; source: Source | null }) {
-  const fallback = item.clanId && item.treeId ? { clanId: item.clanId, treeId: item.treeId, id: item.sourceId } : null
+  const fallback = item.clanId && item.treeId ? { clanId: item.clanId, treeId: item.treeId, id: item.sourceId, path: item.path } : null
   const url = useImageUrl(store, source ?? fallback)
   return (
     <li data-testid="source-item" className={`rounded-2xl p-4 ${item.accepted ? 'bg-accent-soft/40 ring-2 ring-accent' : 'ring-1 ring-line'}`}>
@@ -387,7 +430,7 @@ function SourceBoxItem({ store, item, source }: { store: SourceStore; item: Fiel
       </div>
       <AnchoredImage url={url} anchor={item.anchor} dim={false} alt={`Ảnh nguồn ${item.sourceTitle ?? ''}`} className="mt-3 max-h-44" />
       <p className="mt-2 text-sm text-ink-muted">
-        {item.sourceTitle ?? (item.imageKind ? IMAGE_KIND_LABEL[item.imageKind] : 'Tư liệu')} · {item.accepted ? 'nhận' : 'bỏ'} {new Date(item.reviewedAt).toLocaleDateString('vi-VN')}
+        {item.sourceTitle ?? kindLabel(item.imageKind)} · {item.accepted ? 'nhận' : 'bỏ'} {new Date(item.reviewedAt).toLocaleDateString('vi-VN')}
       </p>
       {item.note && (
         <p className="mt-1 rounded-lg bg-surface px-3 py-2 text-sm">

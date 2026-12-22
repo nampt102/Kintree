@@ -15,7 +15,7 @@ import {
   type TreeDoc,
   type TreePerson,
 } from '@kintree/core'
-import { ArrowLeft, Download, Eye, EyeOff, History, ImagePlus, Inbox, List, MoreHorizontal, Network, Pencil, Plus, Printer, Route, Search, Share2, Trash2, Upload, UserRound, UserRoundCheck } from 'lucide-react'
+import { ArrowLeft, Download, Eye, EyeOff, History, ImagePlus, Inbox, List, Mic, MoreHorizontal, Network, Pencil, Plus, Printer, Route, Search, Share2, Trash2, Upload, UserRound, UserRoundCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { bloodParentOf, buildActions } from '../lib/actions.ts'
 import { messageFor } from '../lib/messages.ts'
@@ -45,6 +45,7 @@ import {
 } from '../ui/index.ts'
 import { AddChildDialog, AddParentDialog, AddSpouseDialog, ProfileDialog, RemoveDialog, ReorderDialog, type EditFn } from './ActionDialogs.tsx'
 import { ImportDialog, PosterDialog } from './ExportDialogs.tsx'
+import { AudioDialog } from './AudioDialog.tsx'
 import { HistoryDialog } from './HistoryDialog.tsx'
 import { LookupDialog, SelfDialog, SelfPrompt } from './Kinship.tsx'
 import { PersonDetails, PersonPeek, PersonSidePane, type PanelAction } from './PersonPanel.tsx'
@@ -116,6 +117,7 @@ function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, s
   const src = useSources(sources, doc.meta.id, !readOnly)
   const [panel, setPanel] = useState<null | 'proposals' | 'sources'>(null)
   const [upload, setUpload] = useState(false)
+  const [record, setRecord] = useState(false)
   const [review, setReview] = useState<{ sourceId: string | null } | null>(null)
   const [personSources, setPersonSources] = useState<FieldSource[]>([])
   const [sourceBox, setSourceBox] = useState<string | null>(null)
@@ -399,6 +401,7 @@ function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, s
               ? []
               : [
                   { label: 'Đưa ảnh vào', icon: ImagePlus, onSelect: () => setUpload(true) },
+                  { label: 'Thêm ghi âm', icon: Mic, onSelect: () => setRecord(true) },
                   { label: `Tư liệu và đề xuất${src.pending.length ? ` (${src.pending.length})` : ''}`, icon: Inbox, onSelect: () => setPanel(src.pending.length > 0 ? 'proposals' : 'sources') },
                   { label: 'Lịch sử thay đổi', icon: History, onSelect: () => setShowHistory(true) },
                   { label: 'Sửa thông tin cuốn', icon: Pencil, onSelect: () => setDialog({ kind: 'editTree' }) },
@@ -508,6 +511,7 @@ function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, s
           tab={panel}
           setTab={setPanel}
           onUpload={() => setUpload(true)}
+          onRecord={() => setRecord(true)}
           onReload={() => void src.reload()}
           onReview={(id) => setReview({ sourceId: id })}
           onClose={() => setPanel(null)}
@@ -520,6 +524,19 @@ function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, s
           treeId={doc.meta.id}
           treeName={doc.meta.name}
           onClose={() => setUpload(false)}
+          onDone={() => {
+            setPanel('sources')
+            void src.reload()
+          }}
+        />
+      )}
+      {record && !readOnly && (
+        <AudioDialog
+          store={sources}
+          clanId={clanId}
+          treeId={doc.meta.id}
+          treeName={doc.meta.name}
+          onClose={() => setRecord(false)}
           onDone={() => {
             setPanel('sources')
             void src.reload()

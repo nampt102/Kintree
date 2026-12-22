@@ -6,12 +6,13 @@ export const MOCK_PREFIX = 'mock:'
 /** Tiêu đề bắt đầu bằng mốc này thì bộ giả lập trả kết quả sai schema (để thử "Đọc lỗi"). */
 export const MOCK_FAIL_MARK = 'mock:fail'
 
-export function mockExtract(people: readonly PersonInfo[], hint?: string | null): unknown {
+export function mockExtract(people: readonly PersonInfo[], hint?: string | null, audio = false): unknown {
   if (hint?.startsWith(MOCK_FAIL_MARK)) return { items: [{ op: 'add_person', fullName: 'Thiếu vùng ảnh' }] }
   const root = people.find((p) => p.isRoot) ?? people[0]
   if (!root) return { items: [] }
   const surname = root.fullName.trim().split(/\s+/)[0] ?? 'Nguyễn'
-  const box = (x: number, y: number) => ({ x, y, w: 0.36, h: 0.08 })
+  // Ghi âm: chứng cứ là đoạn thời gian (giây) thay cho vùng ảnh.
+  const box = (x: number, y: number) => (audio ? { t0: Math.round(x * 20), t1: Math.round(x * 20) + 4 + Math.round(y * 10) } : { x, y, w: 0.36, h: 0.08 })
   return {
     items: [
       {

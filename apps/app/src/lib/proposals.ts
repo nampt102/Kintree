@@ -19,7 +19,8 @@ import {
 import type { Field } from '../../../../supabase/functions/_shared/schema.ts'
 import { diffDocs, type Changes } from './cloudStore.ts'
 
-export type Anchor = { x: number; y: number; w: number; h: number }
+/** Vùng trên ảnh, hoặc đoạn ghi âm (giây). */
+export type Anchor = { x: number; y: number; w: number; h: number } | { t0: number; t1: number }
 export type ProposalOp = 'add_person' | 'update_field' | 'add_relation'
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected' | 'superseded'
 

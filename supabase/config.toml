@@ -410,6 +410,10 @@ verify_jwt = false
 [edge_runtime.secrets]
 AI_IMAGE_MODEL = "env(AI_IMAGE_MODEL)"
 ANTHROPIC_API_KEY = "env(ANTHROPIC_API_KEY)"
+# Đọc ghi âm (change ai-audio-proposals): mock (trống) | google:<model> | openai:<model>.
+AI_AUDIO_MODEL = "env(AI_AUDIO_MODEL)"
+GOOGLE_GENERATIVE_AI_API_KEY = "env(GOOGLE_GENERATIVE_AI_API_KEY)"
+OPENAI_API_KEY = "env(OPENAI_API_KEY)"
 # Nhắc giỗ (change anniversary-push): khoá VAPID, bộ gửi (webpush | mock) và khoá cho lịch gọi function.
 VAPID_PUBLIC_KEY = "env(VAPID_PUBLIC_KEY)"
 VAPID_PRIVATE_KEY = "env(VAPID_PRIVATE_KEY)"

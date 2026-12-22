@@ -8,13 +8,22 @@ import type { Changes } from './cloudStore.ts'
 
 export type ImageKind = 'grave' | 'page' | 'altar' | 'other'
 export const IMAGE_KIND_LABEL: Record<ImageKind, string> = { grave: 'Bia mộ', page: 'Trang phả', altar: 'Bài vị', other: 'Khác' }
+export const kindLabel = (kind: ImageKind | null) => (kind ? IMAGE_KIND_LABEL[kind] : 'Ghi âm')
+
+export const MAX_AUDIO_BYTES = 25 * 1024 * 1024
+/** Đuôi tệp theo định dạng âm thanh trình duyệt ghi ra hoặc người dùng chọn; null = không nhận. */
+export const audioExt = (type: string): string | null =>
+  ({ 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg' })[type.split(';')[0]!] ?? null
 
 export type SourceStatus = 'queued' | 'processing' | 'done' | 'failed'
 export type Source = {
   id: string
   clanId: string
   treeId: string
-  imageKind: ImageKind
+  /** null = ghi âm. */
+  imageKind: ImageKind | null
+  /** Đường dẫn tệp trong kho; null = ảnh theo tên mặc định. */
+  path: string | null
   title: string | null
   status: SourceStatus
   statusAt: string
@@ -40,6 +49,7 @@ export type FieldSource = {
   sourceId: string
   sourceTitle: string | null
   imageKind: ImageKind | null
+  path: string | null
   clanId: string | null
   treeId: string | null
 }
@@ -69,12 +79,13 @@ export async function shrinkImage(file: Blob, max = 2048): Promise<Blob> {
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/jpeg', 0.85))
 }
 
-const pathOf = (s: Pick<Source, 'clanId' | 'treeId' | 'id'>) => `${s.clanId}/${s.treeId}/${s.id}.jpg`
+type Stored = Pick<Source, 'clanId' | 'treeId' | 'id'> & { path?: string | null }
+const pathOf = (s: Stored) => s.path ?? `${s.clanId}/${s.treeId}/${s.id}.jpg`
 const netError = (e: unknown) => ({ message: e instanceof Error ? e.message : 'network' })
 
-type SourceRow = { id: string; clan_id: string; tree_id: string; image_kind: ImageKind; title: string | null; status: SourceStatus; status_at: string; error: string | null; proposal_count: number; created_at: string }
+type SourceRow = { id: string; clan_id: string; tree_id: string; image_kind: ImageKind | null; storage_path: string | null; title: string | null; status: SourceStatus; status_at: string; error: string | null; proposal_count: number; created_at: string }
 const toSource = (r: SourceRow): Source => ({
-  id: r.id, clanId: r.clan_id, treeId: r.tree_id, imageKind: r.image_kind, title: r.title, status: r.status, statusAt: r.status_at, error: r.error, proposalCount: r.proposal_count, createdAt: r.created_at,
+  id: r.id, clanId: r.clan_id, treeId: r.tree_id, imageKind: r.image_kind, path: r.storage_path, title: r.title, status: r.status, statusAt: r.status_at, error: r.error, proposalCount: r.proposal_count, createdAt: r.created_at,
 })
 
 export function sourceStore(client: SupabaseClient, userId: string) {
@@ -119,12 +130,32 @@ export function sourceStore(client: SupabaseClient, userId: string) {
       const run = await invoke(id)
       return run.ok ? { ok: true, value: id } : run
     },
+    /** Tải ghi âm lên (đã được người kể đồng ý), ghi dòng tư liệu rồi gọi AI. */
+    addAudio: async (input: { clanId: string; treeId: string; title: string; speaker: string; audio: Blob }): Promise<Outcome<string>> => {
+      const ext = audioExt(input.audio.type)
+      if (!ext) return { ok: false, error: 'FILE_TYPE' }
+      const id = crypto.randomUUID()
+      const path = `${input.clanId}/${input.treeId}/${id}.${ext}`
+      try {
+        const up = await client.storage.from('sources').upload(path, input.audio, { contentType: input.audio.type.split(';')[0]!.replace('audio/x-', 'audio/').replace('audio/m4a', 'audio/mp4') })
+        if (up.error) return { ok: false, error: mapError({ message: up.error.message, status: Number((up.error as { statusCode?: string }).statusCode) || undefined }, 'SAVE_FAILED') }
+        const ins = await client.from('sources').insert({
+          id, clan_id: input.clanId, tree_id: input.treeId, kind: 'audio', storage_path: path, title: input.title.trim() || null,
+          provided_by: input.speaker.trim() || null, consent_at: new Date().toISOString(), created_by: userId,
+        })
+        if (ins.error) return { ok: false, error: mapError(ins.error, 'SAVE_FAILED') }
+      } catch (e) {
+        return { ok: false, error: mapError(netError(e), 'SAVE_FAILED') }
+      }
+      const run = await invoke(id)
+      return run.ok ? { ok: true, value: id } : run
+    },
     /** Đọc lại một tư liệu (lỗi hoặc muốn đọc lại). */
     retry: invoke,
 
     list: (treeId: string) =>
       call<Source[]>('LOAD_FAILED', async () => {
-        const r = await client.from('sources').select('id, clan_id, tree_id, image_kind, title, status, status_at, error, proposal_count, created_at').eq('tree_id', treeId).order('created_at', { ascending: false })
+        const r = await client.from('sources').select('id, clan_id, tree_id, image_kind, storage_path, title, status, status_at, error, proposal_count, created_at').eq('tree_id', treeId).order('created_at', { ascending: false })
         return { data: r.data ? (r.data as SourceRow[]).map(toSource) : null, error: r.error }
       }),
 
@@ -136,7 +167,7 @@ export function sourceStore(client: SupabaseClient, userId: string) {
       }),
 
     /** Địa chỉ xem ảnh có hạn dùng (1 giờ). */
-    imageUrl: async (s: Pick<Source, 'clanId' | 'treeId' | 'id'>): Promise<Outcome<string>> => {
+    imageUrl: async (s: Stored): Promise<Outcome<string>> => {
       try {
         const r = await client.storage.from('sources').createSignedUrl(pathOf(s), 3600)
         if (r.error || !r.data) return { ok: false, error: 'LOAD_FAILED' }
@@ -151,14 +182,14 @@ export function sourceStore(client: SupabaseClient, userId: string) {
       call<FieldSource[]>('LOAD_FAILED', async () => {
         const r = await client
           .from('field_sources')
-          .select('id, person_id, field, value, anchor, accepted, note, reviewed_at, source_id, sources(title, image_kind, clan_id, tree_id)')
+          .select('id, person_id, field, value, anchor, accepted, note, reviewed_at, source_id, sources(title, image_kind, storage_path, clan_id, tree_id)')
           .eq('person_id', personId)
           .order('reviewed_at')
-        type Row = { id: string; person_id: string; field: string; value: unknown; anchor: Anchor | null; accepted: boolean; note: string | null; reviewed_at: string; source_id: string; sources: { title: string | null; image_kind: ImageKind | null; clan_id: string; tree_id: string } | null }
+        type Row = { id: string; person_id: string; field: string; value: unknown; anchor: Anchor | null; accepted: boolean; note: string | null; reviewed_at: string; source_id: string; sources: { title: string | null; image_kind: ImageKind | null; storage_path: string | null; clan_id: string; tree_id: string } | null }
         const rows = (r.data as unknown as Row[] | null)?.map(
           (x): FieldSource => ({
             id: x.id, personId: x.person_id, field: x.field, value: x.value, anchor: x.anchor, accepted: x.accepted, note: x.note, reviewedAt: x.reviewed_at, sourceId: x.source_id,
-            sourceTitle: x.sources?.title ?? null, imageKind: x.sources?.image_kind ?? null, clanId: x.sources?.clan_id ?? null, treeId: x.sources?.tree_id ?? null,
+            sourceTitle: x.sources?.title ?? null, imageKind: x.sources?.image_kind ?? null, path: x.sources?.storage_path ?? null, clanId: x.sources?.clan_id ?? null, treeId: x.sources?.tree_id ?? null,
           }),
         )
         return { data: rows ?? null, error: r.error }

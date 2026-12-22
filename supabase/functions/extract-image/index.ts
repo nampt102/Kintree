@@ -10,7 +10,9 @@ const STALE_MS = 5 * 60 * 1000
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' }
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: cors })
 
-type Source = { id: string; tree_id: string; clan_id: string; image_kind: string | null; title: string | null }
+type Source = { id: string; tree_id: string; clan_id: string; kind: string; storage_path: string | null; image_kind: string | null; title: string | null }
+
+const AUDIO_MIME: Record<string, string> = { webm: 'audio/webm', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg' }
 
 async function readPeople(db: SupabaseClient, treeId: string): Promise<PersonInfo[]> {
   const { data, error } = await db.from('persons').select('id, full_name, gender, birth_year, death_year, is_root').eq('tree_id', treeId).is('removed_at', null)
@@ -24,15 +26,16 @@ async function run(db: SupabaseClient, src: Source): Promise<void> {
     await db.from('sources').update({ status: 'failed', status_at: new Date().toISOString(), error: error.slice(0, 300) }).eq('id', src.id)
   }
   try {
-    const path = `${src.clan_id}/${src.tree_id}/${src.id}.jpg`
+    const audio = src.kind === 'audio'
+    const path = src.storage_path ?? `${src.clan_id}/${src.tree_id}/${src.id}.jpg`
     const file = await db.storage.from('sources').download(path)
-    if (file.error || !file.data) return await fail('Không tải được ảnh từ kho')
+    if (file.error || !file.data) return await fail('Không tải được tư liệu từ kho')
     const people = await readPeople(db, src.tree_id)
     const out = await extract(
-      { image: new Uint8Array(await file.data.arrayBuffer()), mime: 'image/jpeg', kind: src.image_kind, title: src.title, people },
-      Deno.env.get('AI_IMAGE_MODEL') ?? undefined,
+      { image: new Uint8Array(await file.data.arrayBuffer()), mime: audio ? (AUDIO_MIME[path.split('.').at(-1)!] ?? 'audio/webm') : 'image/jpeg', kind: src.image_kind, title: src.title, people, audio },
+      Deno.env.get(audio ? 'AI_AUDIO_MODEL' : 'AI_IMAGE_MODEL') ?? undefined,
     )
-    const checked = validateOutput(out.raw, people)
+    const checked = validateOutput(out.raw, people, audio)
     if (!checked.ok) return await fail(checked.error)
     const { error } = await db.rpc('ingest_proposals', { p_source: src.id, p_items: checked.rows, p_provider: out.provider, p_model: out.model })
     if (error) await fail(`Không ghi được đề xuất: ${error.message}`)
@@ -58,7 +61,7 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')!
   // Quyền kiểm bằng chính JWT của người gọi (RLS), không tin tham số.
   const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
-  const found = await user.from('sources').select('id, tree_id, clan_id, image_kind, title').eq('id', sourceId).maybeSingle()
+  const found = await user.from('sources').select('id, tree_id, clan_id, kind, storage_path, image_kind, title').eq('id', sourceId).maybeSingle()
   const src = found.data as Source | null
   if (!src) return reply(404, { error: 'SOURCE_NOT_FOUND' })
   const role = await user.rpc('tree_role', { t: src.tree_id })

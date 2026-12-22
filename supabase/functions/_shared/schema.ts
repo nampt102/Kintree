@@ -28,23 +28,46 @@ const Quote = z.string().trim().max(300).default('')
 const Ref = z.union([z.object({ personId: z.string().uuid() }).strict(), z.object({ ref: z.string().min(1).max(20) }).strict()])
 export type AiRef = z.infer<typeof Ref>
 
-const AddPerson = z.object({
-  op: z.literal('add_person'),
-  ref: z.string().min(1).max(20),
-  fullName: z.string().trim().min(1).max(200),
-  gender: Gender,
-  isOutsider: z.boolean().optional(),
-  birth: PartialDate.optional(),
-  death: PartialDate.optional(),
-  birthPlace: Text.optional(),
-  burialPlace: Text.optional(),
-  biography: Text.optional(),
-  anchor: Anchor,
-  quote: Quote,
-})
+/** Đoạn ghi âm làm chứng cứ, tính bằng giây (change ai-audio-proposals). */
+const TimeAnchor = z.object({ t0: z.number().min(0), t1: z.number().gt(0) }).refine((a) => a.t1 > a.t0, 'Đoạn ghi âm không hợp lệ')
 
-// Giá trị: ngày (birth/death) hoặc chữ (các trường còn lại, gồm giới tính). Không dùng z.unknown(): schema rỗng `{}` bị Anthropic từ chối. Đúng kiểu theo từng trường kiểm ở `validateOutput`.
-const UpdateField = z.object({ op: z.literal('update_field'), personId: z.string().uuid(), field: z.enum(FIELDS), value: z.union([PartialDate, z.string()]), anchor: Anchor, quote: Quote })
+/** Kết quả AI với kiểu chứng cứ cho trước: vùng ảnh hoặc đoạn ghi âm. */
+function outputSchema<A extends z.ZodTypeAny>(anchor: A) {
+  const addPerson = z.object({
+    op: z.literal('add_person'),
+    ref: z.string().min(1).max(20),
+    fullName: z.string().trim().min(1).max(200),
+    gender: Gender,
+    isOutsider: z.boolean().optional(),
+    birth: PartialDate.optional(),
+    death: PartialDate.optional(),
+    birthPlace: Text.optional(),
+    burialPlace: Text.optional(),
+    biography: Text.optional(),
+    anchor,
+    quote: Quote,
+  })
+
+  // Giá trị: ngày (birth/death) hoặc chữ (các trường còn lại, gồm giới tính). Không dùng z.unknown(): schema rỗng `{}` bị Anthropic từ chối. Đúng kiểu theo từng trường kiểm ở `validateOutput`.
+  const updateField = z.object({ op: z.literal('update_field'), personId: z.string().uuid(), field: z.enum(FIELDS), value: z.union([PartialDate, z.string()]), anchor, quote: Quote })
+
+  const addRelation = z.object({
+    op: z.literal('add_relation'),
+    type: z.enum(['parent', 'spouse']),
+    /** cha/mẹ (type parent) hoặc chồng (type spouse). */
+    from: Ref,
+    /** con (type parent) hoặc vợ (type spouse). */
+    to: Ref,
+    role: z.enum(['father', 'mother']).optional(),
+    anchor,
+    quote: Quote,
+  })
+
+  return z.object({ items: z.array(z.discriminatedUnion('op', [addPerson, updateField, addRelation])).max(MAX_ITEMS) })
+}
+
+export const AiOutput = outputSchema(Anchor)
+export const AiAudioOutput = outputSchema(TimeAnchor)
 
 /** Giá trị đúng kiểu của một trường. */
 export function fieldValueOk(field: Field, value: unknown): boolean {
@@ -54,21 +77,7 @@ export function fieldValueOk(field: Field, value: unknown): boolean {
   return Text.safeParse(value).success
 }
 
-const AddRelation = z.object({
-  op: z.literal('add_relation'),
-  type: z.enum(['parent', 'spouse']),
-  /** cha/mẹ (type parent) hoặc chồng (type spouse). */
-  from: Ref,
-  /** con (type parent) hoặc vợ (type spouse). */
-  to: Ref,
-  role: z.enum(['father', 'mother']).optional(),
-  anchor: Anchor,
-  quote: Quote,
-})
-
-const Item = z.discriminatedUnion('op', [AddPerson, UpdateField, AddRelation])
-export const AiOutput = z.object({ items: z.array(Item).max(MAX_ITEMS) })
-export type AiItem = z.infer<typeof Item>
+export type AiItem = z.infer<typeof AiOutput>['items'][number]
 export type AiOutputType = z.infer<typeof AiOutput>
 
 /** Người của cuốn gửi kèm cho AI, và danh sách trắng cho phép tham chiếu. */
@@ -85,8 +94,8 @@ const fail = (error: string): ValidateResult => ({ ok: false, error })
  * Coi kết quả AI là dữ liệu không tin cậy: từ chối **cả lần đọc** nếu có một chỗ sai (design D5).
  * Ngoài schema: mọi `personId` phải thuộc cuốn này, mọi `ref` phải có trong lô và không trùng.
  */
-export function validateOutput(raw: unknown, people: readonly PersonInfo[]): ValidateResult {
-  const parsed = AiOutput.safeParse(raw)
+export function validateOutput(raw: unknown, people: readonly PersonInfo[], audio = false): ValidateResult {
+  const parsed = (audio ? (AiAudioOutput as unknown as typeof AiOutput) : AiOutput).safeParse(raw)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     return fail(`Kết quả AI sai schema: ${issue?.path.join('.') ?? ''} ${issue?.message ?? ''}`.trim())
