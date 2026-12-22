@@ -66,6 +66,7 @@ User stories chi tiết: `docs/user-stories.md`.
 - Nghị định 13/2023 khi đặt server ở Singapore — cần tư vấn pháp lý trước khi ra mắt.
 
 ## Gần đây (tối đa ~10 dòng, mới nhất trên cùng)
+- 2026-12-22: `kinship-terms` bổ sung cách gọi vợ hai/chồng sau, vợ/chồng của anh chị em họ và anh em ông bà, con dâu/rể gọi theo chồng/vợ (core 395 test); phần lớn chưa có nguồn xác nhận (design D2). Chờ chủ dự án xem rồi commit, archive.
 - 2026-11-04: `kinship-terms` xong giao diện (chọn "Tôi là ai", nhãn xưng hô trên cây và danh sách, khối Xưng hô trong bảng người, hộp Tra quan hệ); Vitest 131 + core 391, pgTAP 200, Playwright 135 qua (4 bỏ qua). Lưu ý môi trường: sau khi Docker Desktop khởi động lại, container `supabase_edge_runtime_kintree` có thể không tự chạy (`docker start supabase_edge_runtime_kintree` rồi `pnpm db:trust-ca`), và cổng DB/mail đôi khi cần `docker restart` container tương ứng.
 - 2026-11-04: `kinship-terms` duyệt bảng từ gọi; xong lõi `kinship.ts` (core 391 test), bảng `tree_self` + RLS (pgTAP 200 assertion), `selfStore`; bản mẫu giao diện chờ duyệt. Lưu ý: sau khi khởi động lại máy, CLI không nối được DB từ máy chủ (kết nối bị ngắt), nên migration và pgTAP được chạy qua `docker exec`.
 - 2026-11-04: Đề xuất `kinship-terms`: "Tôi là ai" theo cuốn, từ gọi ba miền (bảng chờ duyệt), nhãn trên cây, tra quan hệ hai người.

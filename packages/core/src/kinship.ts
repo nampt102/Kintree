@@ -19,9 +19,10 @@ export type Relation =
   | { kind: 'self' }
   | { kind: 'blood'; path: BloodPath; up: number; down: number; side?: 'paternal' | 'maternal'; senior?: Seniority }
   /** B là vợ/chồng của X; X là người có quan hệ huyết thống `rel` với A (gồm X = A). */
-  | { kind: 'spouseOf'; spouseId: string; rel: Extract<Relation, { kind: 'blood' | 'self' }> }
-  /** B là người có quan hệ huyết thống `rel` với S; S là vợ/chồng của A. */
-  | { kind: 'ofSpouse'; spouseId: string; rel: Extract<Relation, { kind: 'blood' }> };
+  /** `step`: X là bậc trên của A và B chắc chắn không phải cha/mẹ (ông/bà) ruột trên nhánh đó (vợ hai, chồng sau). */
+  | { kind: 'spouseOf'; spouseId: string; step?: boolean; rel: Extract<Relation, { kind: 'blood' | 'self' }> }
+  /** B là người nhà của S (vợ/chồng của A): huyết thống `rel` với S, hoặc (có `viaId`) B là vợ/chồng của người huyết thống ấy. */
+  | { kind: 'ofSpouse'; spouseId: string; viaId?: string; step?: boolean; rel: Extract<Relation, { kind: 'blood' }> };
 
 export type Term = { term: string; known: boolean };
 
@@ -113,7 +114,18 @@ function blood(g: Graph, aId: string, bId: string, ancA = ancestors(g, aId)): Ex
   return rel;
 }
 
-/** Quan hệ từ A tới B: huyết thống trước, rồi thông gia một bước vợ/chồng ở đầu hoặc cuối. null = không có đường. */
+/** B (vợ/chồng của bậc trên X) là vợ/chồng khác khi người con của X trên nhánh đó đã ghi cha/mẹ cùng giới với B. */
+function isStep(g: Graph, rel: Extract<Relation, { kind: 'blood' | 'self' }>, fromId: string, bId: string): boolean {
+  if (rel.kind !== 'blood' || rel.down !== 0) return false;
+  const child = rel.up === 1 ? fromId : rel.path.upIds[rel.up - 2]!;
+  const role = g.person.get(bId)!.gender === 'male' ? 'father' : 'mother';
+  return (g.parents.get(child) ?? []).some((p) => p.role === role && p.id !== bId);
+}
+
+/**
+ * Quan hệ từ A tới B: huyết thống trước, rồi thông gia một bước vợ/chồng ở đầu hoặc cuối;
+ * cuối cùng là vợ/chồng của người nhà vợ/chồng A (gọi theo vợ/chồng). null = không có đường.
+ */
 export function relationBetween(doc: TreeDoc, aId: string, bId: string): Relation | null {
   const g = graphOf(doc);
   if (!g.person.has(aId) || !g.person.has(bId)) return null;
@@ -126,7 +138,7 @@ export function relationBetween(doc: TreeDoc, aId: string, bId: string): Relatio
   for (const x of g.spouses.get(bId) ?? []) {
     const r = blood(g, aId, x, ancA);
     if (r && size(r) < bestSize) {
-      best = { kind: 'spouseOf', spouseId: x, rel: r };
+      best = { kind: 'spouseOf', spouseId: x, step: isStep(g, r, aId, bId), rel: r };
       bestSize = size(r);
     }
   }
@@ -135,6 +147,17 @@ export function relationBetween(doc: TreeDoc, aId: string, bId: string): Relatio
     if (r && r.kind === 'blood' && size(r) < bestSize) {
       best = { kind: 'ofSpouse', spouseId: s, rel: r };
       bestSize = size(r);
+    }
+  }
+  if (best) return best;
+  for (const s of g.spouses.get(aId) ?? []) {
+    for (const x of g.spouses.get(bId) ?? []) {
+      const r = blood(g, s, x);
+      // r 'self' nghĩa là B cũng là vợ/chồng của S (vợ cả, vợ hai gọi nhau): không đoán.
+      if (r && r.kind === 'blood' && size(r) < bestSize) {
+        best = { kind: 'ofSpouse', spouseId: s, viaId: x, step: isStep(g, r, s, bId), rel: r };
+        bestSize = size(r);
+      }
     }
   }
   return best;
@@ -219,6 +242,49 @@ function bloodTerm(rel: Extract<Relation, { kind: 'blood' }>, g: Graph, b: TreeP
   return { term: FAR, known: false };
 }
 
+/** B là vợ/chồng của X, X có quan hệ huyết thống `r` với người gọi. */
+function marriedTerm(r: Extract<Relation, { kind: 'blood' }>, g: Graph, x: TreePerson, b: TreePerson, step: boolean, region: R): Term {
+  const s = r.senior ?? 'unknown';
+  const dIn = (male: string, female: string) => ({ term: pick(b.gender, male, female, `${female}/${male}`), known: true });
+  const far = { term: FAR, known: false };
+  if (r.up > MAX_GEN || r.down > MAX_GEN) return far;
+  if (r.down === 0) {
+    // Vợ hai, chồng sau của cha mẹ hoặc ông bà trở lên.
+    if (!step) return far;
+    if (r.up === 1) return dIn('Dượng', 'Dì');
+    if (r.up === 2) return dIn('Ông', 'Bà');
+    const t = ancestorTerm(r.up, b.gender, r.side, region);
+    return t ? { term: t, known: true } : far;
+  }
+  if (r.up === 0) {
+    const word = DESCENDANT[r.down - 1]!;
+    return r.down === 1 ? dIn('Con rể', 'Con dâu') : dIn(`${word} rể`, `${word} dâu`);
+  }
+  // Theo giới của X (người huyết thống): X là nữ thì B là chồng ("rể"), ngược lại là vợ ("dâu").
+  const sibling = (older: string, younger: string) => either(s, older, younger);
+  const gap = r.up - r.down;
+  if (gap === 0) {
+    const term = x.gender === 'female' ? sibling('Anh rể', 'Em rể') : sibling('Chị dâu', 'Em dâu');
+    return { term: r.up === 1 ? term : `${term} họ`, known: true };
+  }
+  if (gap === 1) {
+    const t = uncleSpouseTerm(x.gender, r.side!, s, region);
+    return { term: r.down === 1 ? t : `${t} họ`, known: true };
+  }
+  if (gap === 2) {
+    const a1 = g.person.get(r.path.upIds[r.up - 2]!)!;
+    const inner = uncleSpouseTerm(x.gender, a1.gender === 'female' ? 'maternal' : 'paternal', s, region).toLowerCase();
+    // Ông/Bà theo giới của B.
+    const head = pick(b.gender, 'Ông', 'Bà', 'Ông/Bà');
+    return { term: r.down === 1 ? `${head} ${inner}` : `${head} họ`, known: true };
+  }
+  if (gap < 0) {
+    const word = DESCENDANT[Math.max(1, -gap - 1)];
+    return word ? dIn(`${word} rể`, `${word} dâu`) : far;
+  }
+  return far;
+}
+
 /** Từ A dùng để gọi B, theo vùng miền của cuốn. */
 export function kinshipTerm(doc: TreeDoc, rel: Relation | null, bId: string): Term {
   const g = graphOf(doc);
@@ -229,22 +295,13 @@ export function kinshipTerm(doc: TreeDoc, rel: Relation | null, bId: string): Te
   if (rel.kind === 'blood') return bloodTerm(rel, g, b, region);
 
   if (rel.kind === 'spouseOf') {
-    const x = g.person.get(rel.spouseId)!;
     const r = rel.rel;
     if (r.kind === 'self') return { term: pick(b.gender, 'Chồng', 'Vợ', 'Vợ/Chồng'), known: true };
-    const dIn = (male: string, female: string) => ({ term: pick(b.gender, male, female, `${female}/${male}`), known: true });
-    if (r.up === 0 && r.down === 1) return dIn('Con rể', 'Con dâu');
-    if (r.up === 0 && r.down === 2) return dIn('Cháu rể', 'Cháu dâu');
-    if (r.up === 1 && r.down === 1) {
-      const s = r.senior ?? 'unknown';
-      return x.gender === 'female' ? { term: either(s, 'Anh rể', 'Em rể'), known: true } : { term: either(s, 'Chị dâu', 'Em dâu'), known: true };
-    }
-    if (r.up === 2 && r.down === 1) return { term: uncleSpouseTerm(x.gender, r.side!, r.senior ?? 'unknown', region), known: true };
-    if (r.down === r.up + 1 && r.up >= 1) return dIn('Cháu rể', 'Cháu dâu');
-    return { term: FAR, known: false };
+    return marriedTerm(r, g, g.person.get(rel.spouseId)!, b, !!rel.step, region);
   }
 
-  // ofSpouse: người nhà của vợ/chồng A.
+  // ofSpouse: người nhà của vợ/chồng A. Bố mẹ và anh chị em ghi thêm "chồng"/"vợ"; người khác gọi theo vợ/chồng.
+  if (rel.viaId) return marriedTerm(rel.rel, g, g.person.get(rel.viaId)!, b, !!rel.step, region);
   const s = g.person.get(rel.spouseId)!;
   const r = rel.rel;
   const suffix = s.gender === 'male' ? 'chồng' : s.gender === 'female' ? 'vợ' : 'chồng/vợ';
@@ -253,7 +310,7 @@ export function kinshipTerm(doc: TreeDoc, rel: Relation | null, bId: string): Te
     const sib = pick(b.gender, either(r.senior ?? 'unknown', 'Anh', 'Em'), either(r.senior ?? 'unknown', 'Chị', 'Em'), either(r.senior ?? 'unknown', 'Anh/Chị', 'Em'));
     return { term: `${sib} ${suffix}`, known: true };
   }
-  return { term: FAR, known: false };
+  return bloodTerm(r, g, b, region);
 }
 
 // ---------- Đường quan hệ bằng chữ ----------
@@ -297,7 +354,9 @@ export function describeRelation(doc: TreeDoc, rel: Relation | null, aId: string
     return rel.rel.kind === 'self' ? w : `${w} của ${describeBlood(rel.rel, g, aId)}`;
   }
   const s = g.person.get(rel.spouseId)!;
-  return `${describeBlood(rel.rel, g, rel.spouseId)} của ${pick(s.gender, 'chồng', 'vợ', 'vợ/chồng')}`;
+  const kin = describeBlood(rel.rel, g, rel.spouseId);
+  const whose = `${kin} của ${pick(s.gender, 'chồng', 'vợ', 'vợ/chồng')}`;
+  return rel.viaId ? `${pick(b.gender, 'chồng', 'vợ', 'vợ/chồng')} của ${whose}` : whose;
 }
 
 export type Kinship = { relation: Relation | null; term: Term; reverse: Term; description: string };

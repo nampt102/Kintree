@@ -129,6 +129,60 @@ describe('chiều ngược và đường quan hệ', () => {
   });
 });
 
+/** Thêm người, quan hệ vào cây thử. */
+function extend(doc: TreeDoc, persons: [string, Gender, number?][], parents: [string, string][], marriages: [string, string][]) {
+  const male = new Set([...doc.persons.map((p) => [p.id, p.gender] as const), ...persons.map(([id, g]) => [id, g] as const)].filter(([, g]) => g === 'male').map(([id]) => id));
+  doc.persons.push(...persons.map(([id, gender, order]) => ({ id, fullName: id, gender, isOutsider: false, isRoot: false, siblingOrder: order ?? 1 })));
+  doc.parents.push(...parents.map(([p, c]) => ({ parentId: p, childId: c, role: male.has(p) ? ('father' as const) : ('mother' as const), kind: 'biological' as const })));
+  doc.marriages.push(...marriages.map(([husbandId, wifeId], i) => ({ id: `x${i}`, husbandId, wifeId, wifeOrder: 2 })));
+  return doc;
+}
+
+describe('vợ hai, thông gia của họ hàng, gọi theo vợ/chồng', () => {
+  const doc = extend(
+    makeDoc('north'),
+    [['baHai', 'female'], ['diHai', 'female'], ['voConBac', 'female'], ['chongConChu', 'male'], ['ongBac', 'male', 0], ['baBac', 'female']],
+    [['cuOng', 'ongBac']],
+    [['ongNoi', 'baHai'], ['cha', 'diHai'], ['conBac', 'voConBac'], ['chongConChu', 'conChu'], ['ongBac', 'baBac']],
+  );
+  const t = (b: string, a = 'toi') => kinship(doc, a, b).term.term;
+
+  it('vợ hai của cha, ông, cụ', () => {
+    expect(t('diHai')).toBe('Dì');
+    expect(t('baHai')).toBe('Bà');
+    expect(t('baHai', 'conToi')).toBe('Cụ bà');
+    expect(t('toi', 'baHai')).toBe('Cháu');
+    expect(t('toi', 'diHai')).toBe('Con');
+    expect(t('diHai', 'me')).toBe(FAR);
+  });
+
+  it('con chỉ ghi cha, không ghi mẹ: không đoán vợ của cha là mẹ hay dì', () => {
+    const d = makeDoc('north');
+    d.parents = d.parents.filter((l) => !(l.parentId === 'me' && l.childId === 'toi'));
+    expect(kinship(d, 'toi', 'me').term.known).toBe(false);
+  });
+
+  it('vợ, chồng của anh chị em họ và của anh em ông bà', () => {
+    expect(t('voConBac')).toBe('Chị dâu họ');
+    expect(t('chongConChu')).toBe('Em rể họ');
+    expect(t('baBac')).toBe('Bà bác');
+    expect(t('toi', 'baBac')).toBe('Cháu');
+  });
+
+  it('con dâu gọi họ hàng nhà chồng theo chồng', () => {
+    expect(t('ongNoi', 'vo')).toBe('Ông nội');
+    expect(t('bacTrai', 'vo')).toBe('Bác');
+    expect(t('bacGai', 'vo')).toBe('Bác');
+    expect(t('chuUt', 'vo')).toBe('Chú');
+    expect(t('thim', 'vo')).toBe('Thím');
+    expect(t('conBac', 'vo')).toBe('Anh họ');
+    expect(t('baHai', 'vo')).toBe('Bà');
+    expect(t('emRe', 'vo')).toBe('Em rể');
+    expect(t('vo', 'thim')).toBe('Cháu dâu');
+    expect(kinship(doc, 'vo', 'bacGai').description).toBe('vợ của anh trai của cha của chồng');
+  });
+});
+
 describe('không rõ, xa, đã gỡ', () => {
   it('không rõ vai: từ trung tính', () => {
     // Hai anh em cùng cha, cùng thứ tự, không năm sinh.
@@ -144,9 +198,11 @@ describe('không rõ, xa, đã gỡ', () => {
     expect(term(doc, 'ongNoi')).toBe('Ông/Bà nội');
   });
 
-  it('hai lần vợ chồng: họ hàng xa, không đoán', () => {
-    const k = kinship(N, 'toi', 'voAnhVo');
-    expect(k.term).toEqual({ term: FAR, known: false });
+  it('thông gia xa hơn (bố của con dâu): họ hàng xa, không đoán', () => {
+    const doc = makeDoc('north');
+    doc.persons.push({ id: 'boDau', fullName: 'boDau', gender: 'male', isOutsider: false, isRoot: false, siblingOrder: 1 });
+    doc.parents.push({ parentId: 'boDau', childId: 'conDau', role: 'father', kind: 'biological' });
+    expect(kinship(doc, 'toi', 'boDau').term).toEqual({ term: FAR, known: false });
   });
 
   it('người đã gỡ không tính; người không có đường: họ hàng xa', () => {

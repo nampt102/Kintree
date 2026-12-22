@@ -33,8 +33,16 @@ Hệ thống SHALL tính quan hệ giữa hai người qua cha mẹ (ruột, nu�
 - **THEN** A gọi B là "Bác" ở miền Bắc, "Cậu" ở miền Trung và miền Nam
 
 #### Scenario: Quan hệ xa
-- **WHEN** đường từ A tới B đi qua hai lần vợ chồng
+- **WHEN** B là cha của con dâu A (thông gia)
 - **THEN** cách gọi là "Họ hàng xa" kèm đường quan hệ bằng chữ
+
+#### Scenario: Con dâu gọi theo chồng
+- **WHEN** A là con dâu và B là ông nội của chồng A
+- **THEN** A gọi B là "Ông nội"
+
+#### Scenario: Vợ hai của ông
+- **WHEN** B là vợ khác của ông nội A, và cha của A đã ghi mẹ ruột
+- **THEN** A gọi B là "Bà"
 
 ### Requirement: Vai trên dưới
 Vai trên/dưới giữa anh chị em SHALL theo thứ tự anh chị em, không có thì theo năm sinh. Anh chị em họ SHALL xếp vai theo nhánh tại chỗ rẽ, không theo tuổi. Khi không xác định được vai hoặc giới tính, hệ thống SHALL dùng từ trung tính (vd. "Bác/Chú", "Anh/Chị").

@@ -32,7 +32,7 @@ relationBetween(doc, aId, bId): Relation | null
 kinshipTerm(rel: Relation, b: TreePerson, region: Region): { term: string; known: boolean }   // A gọi B
 describePath(rel, doc): string    // "anh trai của cha", "con của em gái mẹ"
 ```
-- **Đường quan hệ:** BFS qua cha/mẹ (mọi `kind`: ruột, nuôi, riêng) và vợ/chồng còn hiệu lực (không tính phần tử đã gỡ). Tối đa một bước vợ/chồng, và chỉ ở đầu hoặc cuối đường; đường khác thì `known = false`, term = "họ hàng xa".
+- **Đường quan hệ:** BFS qua cha/mẹ (mọi `kind`: ruột, nuôi, riêng) và vợ/chồng còn hiệu lực (không tính phần tử đã gỡ). Một bước vợ/chồng ở đầu hoặc cuối đường; riêng đường có hai bước "vợ/chồng của người nhà vợ/chồng tôi" cũng được tính (gọi theo vợ/chồng). Đường khác thì `known = false`, term = "họ hàng xa".
 - **Vai (trên/dưới) tại chỗ rẽ:** hai anh chị em ở chỗ rẽ so bằng `siblingOrder` nếu cùng cha hoặc mẹ; không so được thì so năm sinh; vẫn không được thì `unknown` → từ gọi trung tính (vd. "Bác/Chú").
 - **Anh chị em họ:** vai theo nhánh, không theo tuổi ("con chú con bác": con của nhánh trên là anh/chị dù ít tuổi hơn).
 - **Giới tính chưa rõ:** từ trung tính ("Anh/Chị", "Ông/Bà", "Cô/Chú").
@@ -79,6 +79,19 @@ describePath(rel, doc): string    // "anh trai của cha", "con của em gái m�
 | Vợ/chồng của anh chị | Chị dâu / Anh rể | như Bắc | như Bắc |
 | Vợ/chồng của em | Em dâu / Em rể | như Bắc | như Bắc |
 | Anh chị em của vợ/chồng | Anh/Chị/Em chồng, Anh/Chị/Em vợ | như Bắc | như Bắc |
+
+**Bổ sung 2026-12-22 (chủ dự án yêu cầu dùng cách gọi phổ biến):**
+
+| Trường hợp | Gọi là |
+|---|---|
+| Vợ khác / chồng sau của cha mẹ | Dì / Dượng |
+| Vợ khác / chồng sau của ông bà | Bà / Ông |
+| Vợ khác / chồng sau của đời +3 trở lên | như đời đó (Cụ bà, Cố bà, Bà cố…) |
+| Vợ/chồng của anh chị em họ | Chị dâu họ, Em dâu họ, Anh rể họ, Em rể họ |
+| Vợ/chồng của anh chị em ông bà | Ông/Bà + từ gọi vợ/chồng tương ứng ở hàng cô chú (Bà bác, Bà thím, Ông dượng, Bà mợ…) |
+| Con dâu/rể gọi họ hàng nhà chồng/vợ (ngoài cha mẹ, anh chị em) | gọi theo chồng/vợ (Ông nội, Bác, Chú, Anh họ…) |
+
+Chỉ gọi "Dì/Bà" khi người con trên nhánh đó đã ghi cha/mẹ khác cùng giới; chưa ghi thì để "Họ hàng xa" để không gọi nhầm mẹ ruột. Tra cứu mạng chỉ xác nhận phần anh chị em họ (vai theo nhánh: [VOH](https://voh.com.vn/thuong-thuc/so-do-cach-xung-ho-trong-ho-hang-575769.html)); các dòng còn lại là cách gọi thông dụng **chưa có nguồn xác nhận**, muốn đổi thì sửa bảng.
 
 **Chiều ngược (B gọi A), dùng cho "người ấy gọi tôi":** đời dưới gọi bằng bảng trên; đời trên gọi đời dưới là "Con" (con, con dâu, con rể), "Cháu" (cháu, cháu họ, con của anh chị em), "Chắt", "Chút"; anh chị gọi em là "Em"; vợ chồng gọi nhau "Vợ"/"Chồng" (hiển thị như quan hệ, không phải cách xưng thân mật).
 
