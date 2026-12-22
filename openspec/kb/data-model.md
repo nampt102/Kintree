@@ -20,7 +20,7 @@ Nguồn: `supabase/migrations/20261026000000_init.sql`, `20261027000000_auth_acc
 | `field_sources` | nguồn của từng trường (kể cả nguồn không chọn) | `person_id`, `field` (`fullName`/`gender`/`birth`/`death`/`birthPlace`/`burialPlace`/`biography`), `source_id`, `proposal_id`, `value`, `anchor`, `accepted`, `note`; mọi người có vai trò ở cuốn đọc được |
 | `tree_self` | "Tôi là ai" của người dùng trong một cuốn (change kinship-terms) | khoá chính (`user_id`, `tree_id`); `person_id` phải thuộc đúng cuốn và chưa gỡ; RLS chỉ dòng của mình và cần quyền xem cuốn; chỉ ảnh hưởng hiển thị xưng hô |
 | `push_subscriptions`, `reminder_prefs`, `reminder_log` | nhắc giỗ qua Web Push (change anniversary-push) | thiết bị của mình (ghi qua `register_push`), bật nhắc theo (người, dòng họ), nhật ký chống gửi trùng (chỉ `service_role`); `reminder_targets()` cho bộ gửi |
-| `audit_log` | nhật ký thay đổi | giá trị `old`/`new` dạng jsonb, `actor` = `auth.uid()` |
+| `audit_log` | nhật ký thay đổi (change audit-log: thêm `tree_id`, `tx`; đọc qua RPC `tree_history`, chỉ quản trị cuốn) | giá trị `old`/`new` dạng jsonb, `actor` = `auth.uid()` |
 
 ## Ngày không đầy đủ
 Mỗi loại ngày có 5 cột: `<x>_year`, `<x>_month`, `<x>_day`, `<x>_lunar`, `<x>_leap` (`x` = `birth`, `death`). Hàm `public.is_partial_date_ok` kiểm: có ngày thì phải có tháng, năm 1800–2199, nhuận chỉ khi là âm lịch và có tháng, ngày dương phải tồn tại. Ngày âm có tồn tại hay không chỉ kiểm ở `packages/core` (`isValidPartialDate`).

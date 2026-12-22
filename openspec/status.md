@@ -31,7 +31,7 @@ Không có change đang mở. `kinship-terms` (xưng hô ba miền) đã archive
 | 5a | Lịch tháng âm–dương, giỗ, sinh nhật, sắp tới (E5, F8) | done | `lunar-calendar-view` | archive 2026-11-02; 8/8 task; spec `family-calendar` |
 | 5b | Push nhắc giỗ 7 ngày, 1 ngày, đúng ngày (F11) | done | `anniversary-push` | archive 2026-11-03; 10/10 task; ADR 0013; Web Push đã thử thật trên Chrome máy tính; FCM chờ Capacitor; chưa thử iPhone/Android và lịch trên Supabase thật |
 | 6 | Xưng hô ba miền (E6, F9) | done | `kinship-terms` | archive 2026-12-22; spec `kinship-terms`; một phần từ gọi thông gia chưa có nguồn xác nhận (design D2) |
-| 7 | Nhật ký thay đổi (E7, F12) | todo | `audit-log` | |
+| 7 | Nhật ký thay đổi (E7, F12) | done | `audit-log` | archive 2026-12-22; spec `change-history` |
 | 8 | Poster PDF, GEDCOM (E8, F13) | todo | `export-poster-gedcom` | |
 | 9 | Bọc Capacitor, lên store | todo | | sau khi 1–8 chạy trên web |
 
@@ -66,6 +66,7 @@ User stories chi tiết: `docs/user-stories.md`.
 - Nghị định 13/2023 khi đặt server ở Singapore — cần tư vấn pháp lý trước khi ra mắt.
 
 ## Gần đây (tối đa ~10 dòng, mới nhất trên cùng)
+- 2026-12-22: `audit-log` xong và archive: xem lịch sử (lọc), khôi phục giá trị cũ và người đã gỡ. Làm liền không chờ duyệt theo chủ dự án.
 - 2026-12-22: Archive `kinship-terms` (tạo spec `kinship-terms`).
 - 2026-12-22: `kinship-terms` bổ sung cách gọi vợ hai/chồng sau, vợ/chồng của anh chị em họ và anh em ông bà, con dâu/rể gọi theo chồng/vợ (core 395 test); phần lớn chưa có nguồn xác nhận (design D2). Chờ chủ dự án xem rồi commit, archive.
 - 2026-11-04: `kinship-terms` xong giao diện (chọn "Tôi là ai", nhãn xưng hô trên cây và danh sách, khối Xưng hô trong bảng người, hộp Tra quan hệ); Vitest 131 + core 391, pgTAP 200, Playwright 135 qua (4 bỏ qua). Lưu ý môi trường: sau khi Docker Desktop khởi động lại, container `supabase_edge_runtime_kintree` có thể không tự chạy (`docker start supabase_edge_runtime_kintree` rồi `pnpm db:trust-ca`), và cổng DB/mail đôi khi cần `docker restart` container tương ứng.

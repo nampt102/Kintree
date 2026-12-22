@@ -15,11 +15,12 @@ import {
   type TreeDoc,
   type TreePerson,
 } from '@kintree/core'
-import { ArrowLeft, Download, Eye, EyeOff, ImagePlus, Inbox, List, MoreHorizontal, Network, Pencil, Plus, Route, Search, Trash2, UserRound, UserRoundCheck } from 'lucide-react'
+import { ArrowLeft, Download, Eye, EyeOff, History, ImagePlus, Inbox, List, MoreHorizontal, Network, Pencil, Plus, Route, Search, Trash2, UserRound, UserRoundCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { bloodParentOf, buildActions } from '../lib/actions.ts'
 import { messageFor } from '../lib/messages.ts'
 import type { CloudStore, Role } from '../lib/cloudStore.ts'
+import type { HistoryStore } from '../lib/history.ts'
 import type { SelfStore } from '../lib/selfStore.ts'
 import type { FieldSource, SourceStore } from '../lib/sourceStore.ts'
 import { downloadBackup } from '../lib/store.ts'
@@ -43,6 +44,7 @@ import {
   useWindowClass,
 } from '../ui/index.ts'
 import { AddChildDialog, AddParentDialog, AddSpouseDialog, ProfileDialog, RemoveDialog, ReorderDialog, type EditFn } from './ActionDialogs.tsx'
+import { HistoryDialog } from './HistoryDialog.tsx'
 import { LookupDialog, SelfDialog, SelfPrompt } from './Kinship.tsx'
 import { PersonDetails, PersonPeek, PersonSidePane, type PanelAction } from './PersonPanel.tsx'
 import { PersonList } from './PersonList.tsx'
@@ -58,6 +60,7 @@ export function TreeScreen({
   cloud,
   sources,
   self,
+  history: historyStore,
   clanId,
   treeId,
   onBack,
@@ -67,6 +70,7 @@ export function TreeScreen({
   cloud: CloudStore
   sources: SourceStore
   self: SelfStore
+  history: HistoryStore
   clanId: string
   treeId: string
   onBack: () => void
@@ -99,13 +103,13 @@ export function TreeScreen({
       </>
     )
   }
-  return <Loaded doc={state.doc} role={state.role} cloud={cloud} sources={sources} self={self} clanId={clanId} edit={edit} saveError={saveError} onBack={onBack} reload={reload} hideBack={hideBack} focusPersonId={focusPersonId} />
+  return <Loaded doc={state.doc} role={state.role} cloud={cloud} sources={sources} self={self} historyStore={historyStore} clanId={clanId} edit={edit} saveError={saveError} onBack={onBack} reload={reload} hideBack={hideBack} focusPersonId={focusPersonId} />
 }
 
 /** Người xem: chỉ giữ thao tác không ghi (thu gọn nhánh, xem riêng nhánh); quyền thật do RLS cưỡng chế. */
 const READ_ONLY_FLAGS = { canAddChild: false, canAddSpouse: false, canAddParent: false, canRemove: false, canRemoveBranch: false, canReorderChildren: false, canReorderSpouses: false, canReorderSiblings: false }
 
-function Loaded({ doc, role, cloud, sources, self, clanId, edit, saveError, onBack, reload, hideBack, focusPersonId }: { doc: TreeDoc; role: Role; cloud: CloudStore; sources: SourceStore; self: SelfStore; clanId: string; edit: EditFn; saveError: string | null; onBack: () => void; reload: () => void; hideBack: boolean; focusPersonId?: string | null }) {
+function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, saveError, onBack, reload, hideBack, focusPersonId }: { doc: TreeDoc; role: Role; cloud: CloudStore; sources: SourceStore; self: SelfStore; historyStore: HistoryStore; clanId: string; edit: EditFn; saveError: string | null; onBack: () => void; reload: () => void; hideBack: boolean; focusPersonId?: string | null }) {
   const readOnly = role !== 'admin'
   // Tư liệu và đề xuất chỉ quản trị của cuốn đọc được (RLS); người xem chỉ xem nguồn của từng trường.
   const src = useSources(sources, doc.meta.id, !readOnly)
@@ -132,6 +136,7 @@ function Loaded({ doc, role, cloud, sources, self, clanId, edit, saveError, onBa
   const [selfId, setSelfId] = useState<string | null>(null)
   const [selfLoaded, setSelfLoaded] = useState(false)
   const [kinDialog, setKinDialog] = useState<null | 'self' | 'lookup'>(null)
+  const [showHistory, setShowHistory] = useState(false)
   const [showTerms, setShowTerms] = useState(() => {
     try {
       return localStorage.getItem('kt-terms') !== '0'
@@ -387,6 +392,7 @@ function Loaded({ doc, role, cloud, sources, self, clanId, edit, saveError, onBa
               : [
                   { label: 'Đưa ảnh vào', icon: ImagePlus, onSelect: () => setUpload(true) },
                   { label: `Tư liệu và đề xuất${src.pending.length ? ` (${src.pending.length})` : ''}`, icon: Inbox, onSelect: () => setPanel(src.pending.length > 0 ? 'proposals' : 'sources') },
+                  { label: 'Lịch sử thay đổi', icon: History, onSelect: () => setShowHistory(true) },
                   { label: 'Sửa thông tin cuốn', icon: Pencil, onSelect: () => setDialog({ kind: 'editTree' }) },
                   { label: 'Xoá cuốn', icon: Trash2, danger: true, onSelect: () => setDialog({ kind: 'deleteTree' }) },
                 ]),
@@ -522,6 +528,7 @@ function Loaded({ doc, role, cloud, sources, self, clanId, edit, saveError, onBa
       {sourceBox && selected && (
         <SourceBoxDialog store={sources} personName={selected.fullName} field={sourceBox} sources={personSources.filter((s) => s.field === sourceBox)} sourceList={src.sources} onClose={() => setSourceBox(null)} />
       )}
+      {showHistory && !readOnly && <HistoryDialog doc={doc} store={historyStore} edit={edit} onClose={() => setShowHistory(false)} />}
       {kinDialog === 'self' && <SelfDialog doc={view} current={mineId} onPick={(id) => void chooseSelf(id)} onClear={() => void clearSelf()} onClose={() => setKinDialog(null)} />}
       {kinDialog === 'lookup' && <LookupDialog doc={view} selfId={mineId} onClose={() => setKinDialog(null)} />}
       {dialog?.kind === 'addRoot' && <AddRootDialog edit={edit} onClose={closeDialog} />}

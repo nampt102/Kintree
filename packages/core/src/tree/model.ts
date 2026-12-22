@@ -54,6 +54,7 @@ export type EditError =
   | 'GENDER_UNKNOWN'
   | 'INVALID_DATE'
   | 'INVALID_ORDER'
+  | 'RESTORE_CONFLICT'
   | 'NOT_FOUND';
 
 export type Fail = { ok: false; error: EditError };

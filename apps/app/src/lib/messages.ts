@@ -72,6 +72,7 @@ export const MESSAGES: Record<AppError, string> = {
   FILE_TYPE: 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.',
   NEEDS_ATTACH: 'Người này chưa gắn được vào cây. Hãy dùng "Sửa rồi nhận" để chọn cha mẹ hoặc vợ/chồng.',
   NEEDS_PERSON: 'Cần nhận người liên quan trước.',
+  RESTORE_CONFLICT: 'Không khôi phục được vì cây đã thay đổi: hãy khôi phục cha mẹ hoặc vợ/chồng của người này trước, hoặc chỗ cũ đã có người khác.',
   UNSUPPORTED_RELATION: 'Chưa nối được kiểu quan hệ này từ đề xuất; hãy bỏ hoặc thêm bằng tay.',
   PUSH_DENIED: 'Trình duyệt đang chặn thông báo của trang này. Hãy cho phép thông báo rồi bật lại.',
   PUSH_UNSUPPORTED: 'Trình duyệt này không hỗ trợ thông báo. Hãy dùng Chrome, Edge, Firefox hoặc Safari bản mới.',
