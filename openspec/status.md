@@ -8,11 +8,13 @@
 Phase 1 — MVP: dựng được khung gia phả từ ghi âm/ảnh qua AI đề xuất + hàng chờ duyệt (xem `docs/PRD.md`). Phase 0 (kiểm chứng AI bằng tư liệu thật) tạm bỏ qua theo quyết định của chủ dự án.
 
 ## Bước đang làm
-Không có change đang mở. `kinship-terms` (xưng hô ba miền) đã archive 2026-12-22.
+Không có change đang mở. Các bước 1–8 đã xong (2026-12-22); đang chờ chủ dự án deploy theo `docs/deploy.md`.
 
 ## Bước tiếp theo
-1. Kiểm tay trên iPhone / máy gập thật cho `ui-design-system` và màn đăng nhập mới (song song, không chặn).
-2. Chọn change kế: `audit-log`, `export-poster-gedcom` hoặc `ai-audio-proposals`. Kiểm tay Web Push trên iPhone/Android khi có HTTPS.
+1. Deploy lên Supabase Free + Cloudflare Pages (`docs/deploy.md`, chưa chạy thử trên máy chủ thật).
+2. Thử AI thật: ảnh và ghi âm (`AI_IMAGE_MODEL`, `AI_AUDIO_MODEL`).
+3. Kiểm tay trên iPhone / Android / máy gập; thử in poster và tệp GEDCOM của phần mềm khác.
+4. Bước 9 (Capacitor, lên store) khi web đã chạy thật.
 
 ## Việc bị chặn / chờ quyết định
 - `ui-design-system` — chờ kiểm tay trên máy thật; "iPhone Duo" = iPhone gập của Apple; thông số và việc Safari báo nếp gập chưa xác nhận, kiểm trên máy thật/giả lập khi có (design R3).
@@ -66,6 +68,7 @@ User stories chi tiết: `docs/user-stories.md`.
 - Nghị định 13/2023 khi đặt server ở Singapore — cần tư vấn pháp lý trước khi ra mắt.
 
 ## Gần đây (tối đa ~10 dòng, mới nhất trên cùng)
+- 2026-12-22: Thêm `docs/deploy.md`; kiểm migration dựng được từ CSDL trống (`supabase db diff`, không lệch).
 - 2026-12-22: `ai-audio-proposals` xong và archive: ghi âm/tải tệp kèm đồng ý, đề xuất có đoạn nghe lại; **chưa thử với AI thật** (`AI_AUDIO_MODEL`).
 - 2026-12-22: `export-poster-gedcom` xong và archive: poster PDF/SVG, xuất và nhập GEDCOM.
 - 2026-12-22: `audit-log` xong và archive: xem lịch sử (lọc), khôi phục giá trị cũ và người đã gỡ. Làm liền không chờ duyệt theo chủ dự án.
