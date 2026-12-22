@@ -6,3 +6,5 @@ export * from "./integrity.ts";
 export * from "./tree/index.ts";
 export * from './calendar.ts';
 export * from './kinship.ts';
+export * from './gedcom.ts';
+export * from './poster.ts';

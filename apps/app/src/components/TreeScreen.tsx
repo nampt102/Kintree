@@ -15,7 +15,7 @@ import {
   type TreeDoc,
   type TreePerson,
 } from '@kintree/core'
-import { ArrowLeft, Download, Eye, EyeOff, History, ImagePlus, Inbox, List, MoreHorizontal, Network, Pencil, Plus, Route, Search, Trash2, UserRound, UserRoundCheck } from 'lucide-react'
+import { ArrowLeft, Download, Eye, EyeOff, History, ImagePlus, Inbox, List, MoreHorizontal, Network, Pencil, Plus, Printer, Route, Search, Share2, Trash2, Upload, UserRound, UserRoundCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { bloodParentOf, buildActions } from '../lib/actions.ts'
 import { messageFor } from '../lib/messages.ts'
@@ -23,7 +23,7 @@ import type { CloudStore, Role } from '../lib/cloudStore.ts'
 import type { HistoryStore } from '../lib/history.ts'
 import type { SelfStore } from '../lib/selfStore.ts'
 import type { FieldSource, SourceStore } from '../lib/sourceStore.ts'
-import { downloadBackup } from '../lib/store.ts'
+import { downloadBackup, downloadGedcom } from '../lib/store.ts'
 import { useTreeDoc } from '../state/useTreeDoc.ts'
 import {
   Button,
@@ -44,6 +44,7 @@ import {
   useWindowClass,
 } from '../ui/index.ts'
 import { AddChildDialog, AddParentDialog, AddSpouseDialog, ProfileDialog, RemoveDialog, ReorderDialog, type EditFn } from './ActionDialogs.tsx'
+import { ImportDialog, PosterDialog } from './ExportDialogs.tsx'
 import { HistoryDialog } from './HistoryDialog.tsx'
 import { LookupDialog, SelfDialog, SelfPrompt } from './Kinship.tsx'
 import { PersonDetails, PersonPeek, PersonSidePane, type PanelAction } from './PersonPanel.tsx'
@@ -137,6 +138,7 @@ function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, s
   const [selfLoaded, setSelfLoaded] = useState(false)
   const [kinDialog, setKinDialog] = useState<null | 'self' | 'lookup'>(null)
   const [showHistory, setShowHistory] = useState(false)
+  const [exporting, setExporting] = useState<null | 'poster' | 'import'>(null)
   const [showTerms, setShowTerms] = useState(() => {
     try {
       return localStorage.getItem('kt-terms') !== '0'
@@ -386,6 +388,12 @@ function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, s
                   { label: mineId ? 'Đổi người "Tôi là ai"' : 'Tôi là ai', icon: UserRoundCheck, onSelect: () => setKinDialog('self') },
                   ...(mineId ? [{ label: showTerms ? 'Ẩn cách gọi trên cây' : 'Hiện cách gọi trên cây', icon: showTerms ? EyeOff : Eye, onSelect: toggleTerms }] : []),
                 ]),
+            ...(empty
+              ? []
+              : [
+                  { label: 'Xuất poster (PDF)', icon: Printer, onSelect: () => setExporting('poster') },
+                  { label: 'Xuất GEDCOM', icon: Share2, onSelect: () => downloadGedcom(doc) },
+                ]),
             { label: 'Tải bản sao', icon: Download, onSelect: () => downloadBackup(doc) },
             ...(readOnly
               ? []
@@ -430,9 +438,14 @@ function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, s
             text={readOnly ? 'Người quản trị chưa thêm ai vào cuốn này.' : 'Hãy bắt đầu bằng thuỷ tổ: người xa nhất mà dòng họ còn biết tên.'}
             action={
               readOnly ? undefined : (
-                <Button variant="primary" icon={Plus} onClick={() => setDialog({ kind: 'addRoot' })}>
-                  Thêm thuỷ tổ
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button variant="primary" icon={Plus} onClick={() => setDialog({ kind: 'addRoot' })}>
+                    Thêm thuỷ tổ
+                  </Button>
+                  <Button icon={Upload} onClick={() => setExporting('import')}>
+                    Nhập từ GEDCOM
+                  </Button>
+                </div>
               )
             }
           />
@@ -528,6 +541,8 @@ function Loaded({ doc, role, cloud, sources, self, historyStore, clanId, edit, s
       {sourceBox && selected && (
         <SourceBoxDialog store={sources} personName={selected.fullName} field={sourceBox} sources={personSources.filter((s) => s.field === sourceBox)} sourceList={src.sources} onClose={() => setSourceBox(null)} />
       )}
+      {exporting === 'poster' && <PosterDialog doc={doc} onClose={() => setExporting(null)} />}
+      {exporting === 'import' && !readOnly && <ImportDialog doc={doc} edit={edit} onClose={() => setExporting(null)} />}
       {showHistory && !readOnly && <HistoryDialog doc={doc} store={historyStore} edit={edit} onClose={() => setShowHistory(false)} />}
       {kinDialog === 'self' && <SelfDialog doc={view} current={mineId} onPick={(id) => void chooseSelf(id)} onClear={() => void clearSelf()} onClose={() => setKinDialog(null)} />}
       {kinDialog === 'lookup' && <LookupDialog doc={view} selfId={mineId} onClose={() => setKinDialog(null)} />}
