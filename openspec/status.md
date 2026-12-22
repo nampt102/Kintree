@@ -2,17 +2,17 @@
 
 > Đọc file này đầu tiên mỗi phiên. Cập nhật cuối mỗi bước/phiên. Giữ dưới ~150 dòng; lịch sử chi tiết nằm ở `changes/archive/` và git log.
 
-**Cập nhật lần cuối:** 2026-10-27
+**Cập nhật lần cuối:** 2026-12-22
 
 ## Phase hiện tại
 Phase 1 — MVP: dựng được khung gia phả từ ghi âm/ảnh qua AI đề xuất + hàng chờ duyệt (xem `docs/PRD.md`). Phase 0 (kiểm chứng AI bằng tư liệu thật) tạm bỏ qua theo quyết định của chủ dự án.
 
 ## Bước đang làm
-Change `cloud-auth-storage` đã **làm xong 25/25 task** (2026-10-27), đã archive 2026-10-27: đăng nhập email OTP (+ Google và Gmail SMTP đã thử thật), mô hình SaaS (quản trị nền tảng cấp dòng họ, chỉ quản trị thêm/sửa/xoá, xoá cuốn = đánh dấu), RLS, lưu trên máy chủ; kiểm: Vitest 328 + 51, pgTAP 64, Playwright 67 qua (1 bỏ qua), chạy 3 lần ổn định. `ui-design-system` đã archive; còn **kiểm tay trên iPhone / máy gập thật** (xem Rủi ro mở).
+Không có change đang mở. `kinship-terms` (xưng hô ba miền) đã archive 2026-12-22.
 
 ## Bước tiếp theo
 1. Kiểm tay trên iPhone / máy gập thật cho `ui-design-system` và màn đăng nhập mới (song song, không chặn).
-2. Chủ dự án xem xưng hô chạy thật (`kinship-terms`: menu Thêm → Tôi là ai / Tra quan hệ), rồi commit và `/opsx:archive kinship-terms`. Sau đó chọn change kế (`audit-log`, `export-poster-gedcom`, `ai-audio-proposals`). Kiểm tay Web Push trên iPhone/Android khi có HTTPS.
+2. Chọn change kế: `audit-log`, `export-poster-gedcom` hoặc `ai-audio-proposals`. Kiểm tay Web Push trên iPhone/Android khi có HTTPS.
 
 ## Việc bị chặn / chờ quyết định
 - `ui-design-system` — chờ kiểm tay trên máy thật; "iPhone Duo" = iPhone gập của Apple; thông số và việc Safari báo nếp gập chưa xác nhận, kiểm trên máy thật/giả lập khi có (design R3).
@@ -30,7 +30,7 @@ Change `cloud-auth-storage` đã **làm xong 25/25 task** (2026-10-27), đã arc
 | 4 | AI chép phả: nguồn, đề xuất, duyệt (E4, F5–F7) | done | `ai-image-proposals` | ghi âm làm `ai-audio-proposals` sau; điểm khác biệt |
 | 5a | Lịch tháng âm–dương, giỗ, sinh nhật, sắp tới (E5, F8) | done | `lunar-calendar-view` | archive 2026-11-02; 8/8 task; spec `family-calendar` |
 | 5b | Push nhắc giỗ 7 ngày, 1 ngày, đúng ngày (F11) | done | `anniversary-push` | archive 2026-11-03; 10/10 task; ADR 0013; Web Push đã thử thật trên Chrome máy tính; FCM chờ Capacitor; chưa thử iPhone/Android và lịch trên Supabase thật |
-| 6 | Xưng hô ba miền (E6, F9) | in-progress 9/9 | `kinship-terms` | xong code + test; chờ chủ dự án xem app chạy thật, commit, archive |
+| 6 | Xưng hô ba miền (E6, F9) | done | `kinship-terms` | archive 2026-12-22; spec `kinship-terms`; một phần từ gọi thông gia chưa có nguồn xác nhận (design D2) |
 | 7 | Nhật ký thay đổi (E7, F12) | todo | `audit-log` | |
 | 8 | Poster PDF, GEDCOM (E8, F13) | todo | `export-poster-gedcom` | |
 | 9 | Bọc Capacitor, lên store | todo | | sau khi 1–8 chạy trên web |
@@ -66,6 +66,7 @@ User stories chi tiết: `docs/user-stories.md`.
 - Nghị định 13/2023 khi đặt server ở Singapore — cần tư vấn pháp lý trước khi ra mắt.
 
 ## Gần đây (tối đa ~10 dòng, mới nhất trên cùng)
+- 2026-12-22: Archive `kinship-terms` (tạo spec `kinship-terms`).
 - 2026-12-22: `kinship-terms` bổ sung cách gọi vợ hai/chồng sau, vợ/chồng của anh chị em họ và anh em ông bà, con dâu/rể gọi theo chồng/vợ (core 395 test); phần lớn chưa có nguồn xác nhận (design D2). Chờ chủ dự án xem rồi commit, archive.
 - 2026-11-04: `kinship-terms` xong giao diện (chọn "Tôi là ai", nhãn xưng hô trên cây và danh sách, khối Xưng hô trong bảng người, hộp Tra quan hệ); Vitest 131 + core 391, pgTAP 200, Playwright 135 qua (4 bỏ qua). Lưu ý môi trường: sau khi Docker Desktop khởi động lại, container `supabase_edge_runtime_kintree` có thể không tự chạy (`docker start supabase_edge_runtime_kintree` rồi `pnpm db:trust-ca`), và cổng DB/mail đôi khi cần `docker restart` container tương ứng.
 - 2026-11-04: `kinship-terms` duyệt bảng từ gọi; xong lõi `kinship.ts` (core 391 test), bảng `tree_self` + RLS (pgTAP 200 assertion), `selfStore`; bản mẫu giao diện chờ duyệt. Lưu ý: sau khi khởi động lại máy, CLI không nối được DB từ máy chủ (kết nối bị ngắt), nên migration và pgTAP được chạy qua `docker exec`.
